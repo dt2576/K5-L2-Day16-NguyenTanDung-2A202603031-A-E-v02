@@ -101,6 +101,5 @@ Kết quả Pilot là cơ sở tham khảo cho việc tiếp tục kiểm tra d�
 
 ---
 
-**Người tổng hợp:** Nguyễn Trọng Hùng  
 **Phần phụ trách:** Demo & Report  
 **Day 16 – Track A**
