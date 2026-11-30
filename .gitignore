@@ -1,0 +1,18 @@
+# Python environments & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Model weights & archives
+*.pt
+*.onnx
+*.zip
+
+# Raw COCO/Flickr images & generated overlays (share separately or after CC BY attribution check)
+pilot_work/images/
+pilot_work/overlays/
+pilot_work/runs/**/*.jpg
+pilot_work/runs/**/*.jpeg
+pilot_work/runs/**/*.png
+pilot_work/runs/detect/runs/smoke_test/

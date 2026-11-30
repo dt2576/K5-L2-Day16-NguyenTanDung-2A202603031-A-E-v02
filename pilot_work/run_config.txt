@@ -1,0 +1,28 @@
+model=yolo26n.pt
+imgsz=640
+conf=0.25
+iou_match=0.5
+person_cls_ids=[0]
+prediction_source=runs\detect\runs\pilot
+device=cpu
+python=3.13.15
+ultralytics=8.4.222
+torch=2.15.0+cpu
+images_processed=10
+total_gt_all=89
+total_small_gt=28
+auto_matched=5
+needs_review=23
+run_error=0
+
+per_image_summary (image, run_status, gt_all, gt_small, pred_person, matched_small):
+  000000032941.jpg | ok | gt=3 | small=3 | pred_person=4 | matched_small=1
+  000000098392.jpg | ok | gt=3 | small=2 | pred_person=3 | matched_small=1
+  000000142472.jpg | ok | gt=6 | small=2 | pred_person=2 | matched_small=0
+  000000184324.jpg | ok | gt=13 | small=1 | pred_person=12 | matched_small=0
+  000000226417.jpg | ok | gt=10 | small=2 | pred_person=8 | matched_small=0
+  000000280710.jpg | ok | gt=11 | small=3 | pred_person=8 | matched_small=1
+  000000303818.jpg | ok | gt=12 | small=2 | pred_person=9 | matched_small=0
+  000000309391.jpg | ok | gt=13 | small=3 | pred_person=5 | matched_small=0
+  000000369812.jpg | ok | gt=7 | small=7 | pred_person=2 | matched_small=2
+  000000577932.jpg | ok | gt=11 | small=3 | pred_person=7 | matched_small=0
