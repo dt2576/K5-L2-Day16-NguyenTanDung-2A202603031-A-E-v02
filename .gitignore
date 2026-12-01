@@ -16,3 +16,10 @@ pilot_work/runs/**/*.jpg
 pilot_work/runs/**/*.jpeg
 pilot_work/runs/**/*.png
 pilot_work/runs/detect/runs/smoke_test/
+
+pool_work/images/
+pool_work/overlays/
+pool_work/runs/**/*.jpg
+pool_work/runs/**/*.jpeg
+pool_work/runs/**/*.png
+runs/

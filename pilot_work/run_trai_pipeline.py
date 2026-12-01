@@ -232,6 +232,7 @@ def main():
         action="store_true",
         help="Run YOLO inference in Python instead of reading --pred-dir.",
     )
+    parser.add_argument("--predict-project", type=str, default="runs")
     parser.add_argument("--out-csv", type=Path, default=Path("candidates.csv"))
     parser.add_argument("--overlay-dir", type=Path, default=Path("overlays"))
     parser.add_argument("--config-log", type=Path, default=Path("run_config.txt"))
@@ -277,7 +278,7 @@ def main():
                     save=True,
                     save_txt=True,
                     save_conf=True,
-                    project="runs",
+                    project=args.predict_project,
                     name="predict_run",
                     exist_ok=True,
                     verbose=False,

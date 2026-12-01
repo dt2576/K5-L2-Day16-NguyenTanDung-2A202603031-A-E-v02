@@ -1,0 +1,108 @@
+model=pilot_work/yolo26n.pt
+imgsz=640
+conf=0.25
+iou_match=0.5
+person_cls_ids=[0]
+prediction_source=python_api_predict
+device=cpu
+python=3.13.15
+ultralytics=8.4.222
+torch=2.15.0+cpu
+images_processed=90
+total_gt_all=728
+total_small_gt=258
+auto_matched=19
+needs_review=239
+run_error=0
+
+per_image_summary (image, run_status, gt_all, gt_small, pred_person, matched_small):
+  000000006040.jpg | ok_no_person_pred | gt=9 | small=2 | pred_person=0 | matched_small=0
+  000000007816.jpg | ok | gt=10 | small=1 | pred_person=6 | matched_small=0
+  000000028993.jpg | ok | gt=9 | small=8 | pred_person=3 | matched_small=2
+  000000031118.jpg | ok | gt=13 | small=3 | pred_person=6 | matched_small=0
+  000000039484.jpg | ok | gt=13 | small=6 | pred_person=6 | matched_small=0
+  000000045596.jpg | ok | gt=2 | small=1 | pred_person=2 | matched_small=0
+  000000074058.jpg | ok | gt=5 | small=1 | pred_person=2 | matched_small=0
+  000000079588.jpg | ok | gt=5 | small=1 | pred_person=4 | matched_small=0
+  000000094751.jpg | ok_no_person_pred | gt=11 | small=11 | pred_person=0 | matched_small=0
+  000000105912.jpg | ok | gt=12 | small=1 | pred_person=9 | matched_small=0
+  000000105923.jpg | ok_no_person_pred | gt=7 | small=6 | pred_person=0 | matched_small=0
+  000000114884.jpg | ok | gt=13 | small=1 | pred_person=9 | matched_small=0
+  000000115946.jpg | ok_no_person_pred | gt=1 | small=1 | pred_person=0 | matched_small=0
+  000000122166.jpg | ok | gt=6 | small=2 | pred_person=3 | matched_small=0
+  000000135890.jpg | ok | gt=10 | small=9 | pred_person=1 | matched_small=0
+  000000138639.jpg | ok | gt=13 | small=6 | pred_person=8 | matched_small=2
+  000000157756.jpg | ok | gt=10 | small=6 | pred_person=6 | matched_small=2
+  000000161128.jpg | ok | gt=3 | small=1 | pred_person=2 | matched_small=0
+  000000165039.jpg | ok | gt=9 | small=7 | pred_person=2 | matched_small=1
+  000000165681.jpg | ok | gt=11 | small=3 | pred_person=3 | matched_small=0
+  000000169169.jpg | ok | gt=13 | small=1 | pred_person=10 | matched_small=0
+  000000179174.jpg | ok | gt=8 | small=2 | pred_person=5 | matched_small=0
+  000000179265.jpg | ok_no_person_pred | gt=2 | small=2 | pred_person=0 | matched_small=0
+  000000183709.jpg | ok | gt=12 | small=1 | pred_person=9 | matched_small=0
+  000000187144.jpg | ok | gt=9 | small=2 | pred_person=6 | matched_small=1
+  000000190923.jpg | ok | gt=13 | small=3 | pred_person=8 | matched_small=0
+  000000191013.jpg | ok_no_person_pred | gt=2 | small=1 | pred_person=0 | matched_small=0
+  000000192716.jpg | ok_no_person_pred | gt=1 | small=1 | pred_person=0 | matched_small=0
+  000000204871.jpg | ok | gt=3 | small=2 | pred_person=2 | matched_small=1
+  000000210273.jpg | ok | gt=13 | small=2 | pred_person=6 | matched_small=0
+  000000211674.jpg | ok | gt=13 | small=2 | pred_person=6 | matched_small=0
+  000000224724.jpg | ok | gt=5 | small=4 | pred_person=1 | matched_small=0
+  000000226802.jpg | ok | gt=13 | small=2 | pred_person=9 | matched_small=0
+  000000233727.jpg | ok | gt=9 | small=3 | pred_person=4 | matched_small=0
+  000000243034.jpg | ok | gt=10 | small=9 | pred_person=3 | matched_small=0
+  000000252559.jpg | ok | gt=13 | small=2 | pred_person=9 | matched_small=0
+  000000266981.jpg | ok | gt=13 | small=9 | pred_person=5 | matched_small=1
+  000000277005.jpg | ok | gt=13 | small=1 | pred_person=10 | matched_small=0
+  000000278749.jpg | ok | gt=12 | small=1 | pred_person=6 | matched_small=0
+  000000283318.jpg | ok | gt=3 | small=2 | pred_person=1 | matched_small=1
+  000000284445.jpg | ok | gt=13 | small=1 | pred_person=11 | matched_small=0
+  000000284725.jpg | ok | gt=6 | small=5 | pred_person=1 | matched_small=0
+  000000287291.jpg | ok | gt=6 | small=1 | pred_person=5 | matched_small=0
+  000000289938.jpg | ok | gt=5 | small=2 | pred_person=2 | matched_small=0
+  000000291634.jpg | ok | gt=10 | small=2 | pred_person=7 | matched_small=0
+  000000297147.jpg | ok | gt=2 | small=1 | pred_person=2 | matched_small=1
+  000000306893.jpg | ok | gt=9 | small=8 | pred_person=2 | matched_small=1
+  000000313182.jpg | ok | gt=9 | small=2 | pred_person=2 | matched_small=0
+  000000314251.jpg | ok | gt=12 | small=3 | pred_person=8 | matched_small=2
+  000000315187.jpg | ok_no_person_pred | gt=5 | small=5 | pred_person=0 | matched_small=0
+  000000322610.jpg | ok | gt=13 | small=1 | pred_person=7 | matched_small=0
+  000000334555.jpg | ok | gt=13 | small=2 | pred_person=10 | matched_small=1
+  000000336658.jpg | ok | gt=13 | small=7 | pred_person=1 | matched_small=0
+  000000338625.jpg | ok | gt=8 | small=3 | pred_person=2 | matched_small=1
+  000000350023.jpg | ok | gt=6 | small=5 | pred_person=1 | matched_small=1
+  000000356612.jpg | ok | gt=7 | small=3 | pred_person=2 | matched_small=0
+  000000361142.jpg | ok_no_person_pred | gt=3 | small=2 | pred_person=0 | matched_small=0
+  000000363188.jpg | ok | gt=13 | small=1 | pred_person=7 | matched_small=0
+  000000373353.jpg | ok | gt=12 | small=3 | pred_person=5 | matched_small=0
+  000000394275.jpg | ok | gt=9 | small=1 | pred_person=3 | matched_small=0
+  000000395801.jpg | ok | gt=13 | small=4 | pred_person=8 | matched_small=0
+  000000396338.jpg | ok | gt=5 | small=1 | pred_person=4 | matched_small=1
+  000000410712.jpg | ok | gt=1 | small=1 | pred_person=2 | matched_small=0
+  000000412894.jpg | ok | gt=13 | small=1 | pred_person=10 | matched_small=0
+  000000426203.jpg | ok | gt=2 | small=1 | pred_person=1 | matched_small=0
+  000000427655.jpg | ok | gt=7 | small=3 | pred_person=3 | matched_small=0
+  000000429109.jpg | ok | gt=4 | small=2 | pred_person=3 | matched_small=0
+  000000431876.jpg | ok | gt=7 | small=1 | pred_person=6 | matched_small=0
+  000000436883.jpg | ok | gt=6 | small=1 | pred_person=2 | matched_small=0
+  000000458325.jpg | ok | gt=12 | small=3 | pred_person=6 | matched_small=0
+  000000460147.jpg | ok_no_person_pred | gt=3 | small=3 | pred_person=0 | matched_small=0
+  000000463522.jpg | ok | gt=13 | small=7 | pred_person=3 | matched_small=0
+  000000475484.jpg | ok | gt=6 | small=3 | pred_person=1 | matched_small=0
+  000000490936.jpg | ok | gt=13 | small=6 | pred_person=4 | matched_small=0
+  000000491213.jpg | ok_no_person_pred | gt=1 | small=1 | pred_person=0 | matched_small=0
+  000000496854.jpg | ok | gt=8 | small=1 | pred_person=7 | matched_small=0
+  000000499181.jpg | ok_no_person_pred | gt=1 | small=1 | pred_person=0 | matched_small=0
+  000000512564.jpg | ok_no_person_pred | gt=3 | small=2 | pred_person=0 | matched_small=0
+  000000520009.jpg | ok | gt=3 | small=1 | pred_person=1 | matched_small=0
+  000000538364.jpg | ok | gt=10 | small=5 | pred_person=5 | matched_small=0
+  000000546823.jpg | ok | gt=12 | small=2 | pred_person=7 | matched_small=0
+  000000549390.jpg | ok | gt=12 | small=6 | pred_person=4 | matched_small=0
+  000000549930.jpg | ok | gt=8 | small=5 | pred_person=2 | matched_small=0
+  000000550691.jpg | ok | gt=2 | small=1 | pred_person=1 | matched_small=0
+  000000553511.jpg | ok_no_person_pred | gt=2 | small=1 | pred_person=0 | matched_small=0
+  000000553669.jpg | ok | gt=9 | small=2 | pred_person=3 | matched_small=0
+  000000563604.jpg | ok | gt=10 | small=1 | pred_person=8 | matched_small=0
+  000000565563.jpg | ok_no_person_pred | gt=1 | small=1 | pred_person=0 | matched_small=0
+  000000568290.jpg | ok | gt=3 | small=1 | pred_person=1 | matched_small=0
+  000000574702.jpg | ok | gt=12 | small=3 | pred_person=7 | matched_small=0

@@ -1,0 +1,22 @@
+{
+  "schema": "day16-codex-v1",
+  "group_id": "",
+  "track": "A",
+  "status": "draft",
+  "protocol": {
+    "pool": "coco-val2017-day16-labeled-pool90",
+    "evaluation_unit": "image",
+    "baseline": {
+      "name": "Chọn ngẫu nhiên từ cùng kho đã gán nhãn",
+      "seed": 16
+    },
+    "proposed": {
+      "name": "Xếp theo số bbox người nhỏ chưa ghép với dự đoán YOLO26n, hòa thì theo sample_id",
+      "seed": null
+    },
+    "split_rule": "10 ảnh pilot làm dev; 90 ảnh COCO val2017 mới làm pool; không trùng ID/file/pilot; lọc gần trùng dHash.",
+    "verification_rule": "Khóa hai danh sách trước khi rà thủ công. Đánh đúng ở cấp ảnh nếu có ≥1 người đi bộ nhỏ bị bỏ sót thật. Ghép bbox person một-một IoU ≥0,50 trước khi đếm nghi vấn; loại khỏi ca bỏ sót: khung lệch, người ngoài phạm vi, nhãn sai hoặc mơ hồ.",
+    "k": 10,
+    "target_failure": "Ảnh có ít nhất một người đi bộ hợp lệ với bbox GT cao >0 và ≤5% chiều cao ảnh gốc mà YOLO26n Detect (pilot: Ultralytics 8.4.222, imgsz 640, conf 0,25) bỏ sót thật, sau khi xác minh thủ công."
+  }
+}

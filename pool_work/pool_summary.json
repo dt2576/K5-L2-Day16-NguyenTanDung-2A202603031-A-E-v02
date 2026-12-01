@@ -1,0 +1,14 @@
+{
+  "images": 90,
+  "person_boxes": 728,
+  "small_person_boxes": 258,
+  "images_with_flickr_account": 77,
+  "release": "COCO 2017 val",
+  "dev_images_not_in_zip": 10,
+  "license_counts": {
+    "1": 41,
+    "2": 26,
+    "4": 15,
+    "5": 8
+  }
+}
