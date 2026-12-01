@@ -78,28 +78,57 @@ Kết quả ví dụ: đối chứng 0/2, cách của nhóm 1/2, chênh lệch *
 
 ## Khung báo cáo nộp bài
 
-Điền nội dung thật dưới từng mục sau.
+> **Báo cáo chi tiết đầy đủ:** xem [report.md](report.md) · **Cấu hình nộp bài:** [submission.json](submission.json) · **Manifest dữ liệu:** [data_manifest.csv](data_manifest.csv) · **Bảng chọn đối chứng:** [evidence/selected.csv](evidence/selected.csv) · **Nhật ký rà 17 ảnh (94 crop):** [evidence/review_log.csv](evidence/review_log.csv) · **Tóm tắt chỉ số:** [evidence/metrics.txt](evidence/metrics.txt).
 
 ### Vấn đề và nghiên cứu
 
-[Nêu phạm vi, giả thuyết, ít nhất một tài liệu kỹ thuật đáng tin cậy đã đọc và lý do chọn phương pháp.]
+- **Phạm vi & lỗi mục tiêu:** Tìm thêm ảnh đường phố có ít nhất một **người đi bộ hợp lệ** (đang đứng/đi, không ngồi trên xe hay tại bàn) có bbox GT `person` (không `iscrowd`) cao `> 0` và `≤ 5%` chiều cao ảnh gốc mà mô hình **YOLO26n Detect** (`Ultralytics 8.4.222`, `imgsz=640`, `conf=0.25`, ghép 1–1 Hungarian `IoU ≥ 0.50`) bỏ sót thật sau khi xác minh trực quan.
+- **Giả thuyết & phương pháp:** Trên kho ứng viên đã có nhãn COCO (`labeled pool` 90 ảnh), xếp hạng giảm dần theo số bbox `person` nhỏ không ghép được 1–1 với dự đoán của YOLO26n (hòa thì theo `sample_id`) sẽ thu được tỷ lệ ảnh chứa lỗi bỏ sót thật cao hơn so với chọn ngẫu nhiên cùng `K = 10`.
+- **Tài liệu kỹ thuật tham khảo:** [Ultralytics – Object Detection](https://docs.ultralytics.com/tasks/detect/) và [MS COCO Dataset](https://cocodataset.org/#home) (quy ước nhãn `person` và giấy phép ảnh Flickr). Chi tiết tại mục 1 trong [report.md](report.md#1-vấn-đề-và-nghiên-cứu).
 
 ### Dữ liệu và quyền sử dụng
 
-[Nêu lý do chọn dữ liệu, cách chia tập, số mẫu hoặc số cảnh và những giới hạn. Ghi quyền của dữ liệu, nhãn và mô hình nếu dùng. Nếu tự thu dữ liệu, mô tả cách xin đồng ý, bảo vệ người tham gia và giới hạn quyền xem. Ghi rõ nguồn nếu dùng dữ liệu diễn cảnh hoặc mô phỏng.]
+- **Nguồn & cách chia tập ([data_manifest.csv](data_manifest.csv)):** 100 ảnh trích từ **COCO 2017 val** (`instances_val2017.json`), tách thành:
+  - `dev` = **9 ảnh** pilot hợp lệ (phát triển quy trình, không trộn vào kết quả pool);
+  - `excluded` = **1 ảnh** pilot (`coco-000000098392`) do giấy phép hiện tại trên Flickr lệch với metadata COCO;
+  - `pool` = **90 ảnh** mới độc lập (`728` bbox `person` không crowd, `258` bbox nhỏ), không trùng ID/SHA-256 với `dev`, đã lọc gần trùng bằng `dHash`. Mọi mẫu trong `evidence/selected.csv` đều thuộc `pool` với `rights_status=allowed`.
+- **Quyền sử dụng & chia sẻ:** Nhãn COCO thuộc `CC BY 4.0`; 90 ảnh pool đều có giấy phép Creative Commons cho phép đánh giá lab phi thương mại (`41` BY-NC-SA 2.0, `26` BY-NC 2.0, `15` BY 2.0, `8` BY-SA 2.0). Kho ảnh gốc không đưa lên repo công khai; chỉ chia sẻ **4 ảnh minh họa từ pool** (`evidence/examples/`, gồm 3 ảnh `CC BY 2.0` và 1 ảnh `CC BY-NC 2.0`) cùng **3 ảnh minh họa từ dev** (`DEMO/`, `1` `CC BY 2.0` và `2` `CC BY-SA 2.0`) đã kiểm khớp trang Flickr gốc và ghi đầy đủ nguồn/tác giả/thay đổi trong [report.md](report.md#6-minh-họa-được-phép-chia-sẻ-và-đóng-góp).
+- **Giới hạn:** Nhãn `person` COCO bao gồm người trên xe/ngồi quán; ảnh Flickr thiên về đô thị nước ngoài, không đại diện riêng cho đường Việt Nam.
 
 ### Cài đặt và chạy lại
 
-[Ghi phiên bản thư viện, lệnh hoặc thứ tự ô notebook, cấu hình và một bước có thể chạy lại khi demo.]
+- **Môi trường:** `Python 3.13.15`, `ultralytics 8.4.222`, `torch 2.15.0+cpu`, `scipy`, `Pillow`; mô hình `pilot_work/yolo26n.pt` (`imgsz=640`, `conf=0.25`, `iou_match=0.50`, `run_error=0` trên 90/90 ảnh — log tại `pool_work/run_config_pool.txt`).
+- **Lệnh tái lập (PowerShell tại thư mục gốc repo):**
+  ```powershell
+  python pilot_work/run_trai_pipeline.py --images-dir pool_work/images --gt-csv pool_work/people_gt.csv --run-predict --imgsz 640 --conf 0.25 --iou-thres 0.50 --out-csv pool_work/candidates_pool.csv --overlay-dir pool_work/overlays --config-log pool_work/run_config_pool.txt
+  python pool_work/submission_support/day16_score.py lock --manifest pool_work/submission_support/data_manifest.csv --gt pool_work/people_gt.csv --candidates pool_work/candidates_pool.csv --k 10 --seed 16 --out pool_work/review
+  ```
 
 ### Đối chứng và kết quả
 
-[Nêu đối chứng, điều kiện so sánh, bảng kết quả, đơn vị đếm và đường dẫn tới bằng chứng. Ghi tử số và mẫu số với các tỷ lệ.]
+- **Điều kiện so sánh:** Cùng kho 90 ảnh (`coco-val2017-day16-labeled-pool90`), cùng `K = 10` ảnh/cách, đơn vị đếm là **ảnh**. `baseline` chọn ngẫu nhiên với `seed = 16`; `proposed` xếp hạng tất định (`seed = null`) theo số bbox người nhỏ chưa khớp. Hai danh sách được khóa trước khi rà **17 ảnh duy nhất** (`94` crop; có `3` ảnh trùng giữa hai danh sách: `coco-000000266981`, `coco-000000306893`, `coco-000000336658`) theo chế độ ẩn phương pháp/xếp hạng (AI hỗ trợ rà ảnh, không đọc `locked_lists.csv` hay `ranking_trace.csv`).
+- **Xử lý 3 ảnh `uncertain` (`coco-000000210273`, `coco-000000363188`, `coco-000000039484`):** Giữ nguyên nhãn `uncertain` (không đổi thành `0`) trong [evidence/review_log.csv](evidence/review_log.csv); khi xuất [evidence/selected.csv](evidence/selected.csv) theo cờ nhị phân `true`/`false`, ánh xạ bảo thủ thành `false` (*chưa xác minh được lỗi mục tiêu*) kèm ghi chú trong `reference`, và báo cáo song song cả hai cách tính:
+
+| Cách tính (Đơn vị: ảnh) | Baseline (`seed=16`) | Proposed (Top-K nghi sót) | Mức chênh (Proposed − Baseline) |
+|---|---:|---:|---:|
+| **Theo K cố định (`K = 10`, `verified=true` trong `evidence/selected.csv`)** | **4/10 (40.0%)** | **8/10 (80.0%)** | **+40.0 điểm phần trăm** |
+| **Loại `uncertain` khỏi mẫu số (theo quy ước `evidence/review_log.csv`)** | **4/8 (50.0%)** | **8/9 (88.9%)** | **+38.9 điểm phần trăm** |
+| Biên độ nhạy cho 3 ca `uncertain` (bất lợi nhất → thuận lợi nhất cho Proposed) | 6/10 → 4/10 | 8/10 → 9/10 | **+20.0 → +50.0 điểm phần trăm** |
+
+- **Bằng chứng:** [evidence/selected.csv](evidence/selected.csv) (20 dòng: 10 baseline + 10 proposed), [evidence/review_log.csv](evidence/review_log.csv) (17 ảnh / 94 crop), [evidence/metrics.txt](evidence/metrics.txt), và bảng chi tiết từng ảnh trong [report.md](report.md#43-bảng-chi-tiết-từng-ảnh-đã-chọn).
 
 ### Phân tích lỗi và bước tiếp theo
 
-[Mô tả ít nhất một ca sai hoặc một giới hạn của phương pháp. Nêu cách xử lý hoặc cách kiểm chứng tiếp.]
+- **Ca sai của Proposed (`coco-000000306893`, Rank 5):** Có 7 nghi sót tự động (8 bbox `person` nhỏ) nhưng cả 8/8 đều là hành khách sau kính tàu điện (`verified=false`). Nguyên nhân là lớp `person` của COCO gộp cả người trên phương tiện; tương tự ở Baseline (`coco-000000396338`, `coco-000000006040`, `coco-000000553511`).
+- **Ca `uncertain` và khung lệch:** 3 ảnh `uncertain` do che khuất/chồng lấn sát khung rộng hơn của YOLO (`coco-000000210273`, `coco-000000363188`, `coco-000000039484`); 4 crop bị gắn cờ nghi sót thực chất là khung lệch GT đầu/thân (`coco-000000395801`, `coco-000000336658`, `coco-000000243034`).
+- **Giới hạn & bước tiếp theo:** (1) Phương pháp hiện dùng GT của `labeled pool`; để chạy trên kho **chưa gán nhãn**, cần thay bộ xếp hạng bằng tín hiệu không cần GT (như so sánh `imgsz=640` với SAHI/tiling hoặc mô hình lớn hơn); (2) lọc trừ bbox `person` nhỏ nằm gọn trong bbox phương tiện (`IoA ≥ 0.80`) để giảm ca hành khách; (3) tăng `K` và bổ sung người rà độc lập thứ hai kiểm chéo 17 ảnh (nhất là 3 ca `uncertain`).
 
 ### Demo và đóng góp
 
-[Ghi mỗi thành viên làm gì, bước đã demo và lời giải thích một ca sai. Nếu có thử thách bổ sung, dẫn tới phần minh chứng.]
+- **Ảnh minh họa được phép chia sẻ (4 ảnh pool trong `evidence/examples/` + 3 ảnh dev trong `DEMO/`):**
+  1. [000000094751_compare.jpg](evidence/examples/000000094751_compare.jpg) — Proposed Rank #1 (`verified=true`, 9 bỏ sót thật, 0 dự đoán person) — Flickr **elsie**, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+  2. [000000028993_compare.jpg](evidence/examples/000000028993_compare.jpg) — Proposed Rank #8 (`verified=true`, 5 bỏ sót thật + 2 khớp + 1 chưa rõ) — Flickr **55667141@N08**, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+  3. [000000210273_compare.jpg](evidence/examples/000000210273_compare.jpg) — Baseline Rank #6 (`review=uncertain`, ánh xạ bảo thủ `false`) — Flickr **toehk**, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+  4. [000000396338_compare.jpg](evidence/examples/000000396338_compare.jpg) — Baseline Rank #3 (`verified=false`, người trong cabin xe tải) — Flickr **drgregorybuford**, [CC BY-NC 2.0](https://creativecommons.org/licenses/by-nc/2.0/).
+  - Kèm 3 ảnh Pilot `dev` đã có trong `DEMO/` (`000000032941_compare.jpg`, `000000142472_compare.jpg`, `000000369812_compare.jpg`) có ghi công đầy đủ trong [report.md](report.md#62-ảnh-minh-họa-bổ-sung-từ-tập-pilot-dev--ademo).
+- **Đóng góp thành viên:** Dũng (điều phối đề A, chia tập, rà bài nộp) · Đá (lọc 90 ảnh pool, kiểm quyền Flickr/COCO, manifest & `day16_score.py`) · Trại (pipeline YOLO26n + ghép 1–1 Hungarian + khóa danh sách) · Quang (rà 17 ảnh/94 crop ẩn phương pháp có hỗ trợ AI) · Hùng (tính đối chứng, xuất `selected.csv`, hoàn thiện `submission.json`, báo cáo và ảnh minh họa). Chi tiết xem [report.md](report.md#63-đóng-góp-của-nhóm).

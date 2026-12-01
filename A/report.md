@@ -1,339 +1,222 @@
-
 # Day 16 – Đề A: Tìm thêm ảnh có người nhỏ bị bỏ sót
+
+> **Tệp minh chứng đi kèm:** [submission.json](submission.json) · [data_manifest.csv](data_manifest.csv) · [evidence/selected.csv](evidence/selected.csv) · [evidence/review_log.csv](evidence/review_log.csv) · [evidence/metrics.txt](evidence/metrics.txt) · [README.md](README.md)
+
+---
 
 ## 1. Vấn đề và nghiên cứu
 
-### 1.1. Bối cảnh bài toán
+### 1.1. Bối cảnh và định nghĩa lỗi mục tiêu
 
-Trong các bài toán phát hiện đối tượng bằng mô hình Object Detection, những đối tượng có kích thước nhỏ trong ảnh thường là một trong những trường hợp khó phát hiện. Khả năng phát hiện có thể bị ảnh hưởng bởi độ phân giải ảnh, khoảng cách đến camera, môi trường nền, mức độ che khuất và đặc điểm của mô hình.
+Trong phát hiện đối tượng (Object Detection) cho cảnh đường phố, người đi bộ ở xa có kích thước hộp bao nhỏ thường dễ bị mô hình gọn nhẹ bỏ sót do độ phân giải đầu vào thấp, che khuất một phần hoặc nền phức tạp. Nhóm thực hiện **Đề A (Day 16)** nhằm xây dựng và đối chứng một cách chọn ảnh ưu tiên để tìm thêm ảnh chứa **người đi bộ nhỏ bị mô hình YOLO26n Detect bỏ sót**, so với đối chứng **chọn ngẫu nhiên (Random Baseline)** trên cùng kho ứng viên và cùng ngân sách kiểm tra `K = 10` ảnh/cách.
 
-Đối với bài toán phát hiện người (Pedestrian Detection), việc bỏ sót người có kích thước nhỏ có thể làm giảm khả năng phát hiện đầy đủ các đối tượng xuất hiện trong ảnh. Vì vậy, nhóm thực hiện Pilot nhằm khảo sát các trường hợp người nhỏ bị bỏ sót và tìm cách xác định những ảnh có khả năng chứa lỗi phát hiện để phục vụ quá trình kiểm tra dữ liệu.
+- **Đơn vị đánh giá (`evaluation_unit`):** cấp ảnh (`image`).
+- **Định nghĩa lỗi mục tiêu (`target_failure`):** Ảnh chứa ít nhất một **người đi bộ hợp lệ** (đang đứng/đi trên đường, vỉa hè hoặc lối đi công cộng; loại trừ người ngồi trong cabin xe, hành khách sau kính tàu/xe buýt, hoặc người ngồi tại bàn) có bbox Ground Truth (GT) thuộc lớp `person` (không `iscrowd`) với chiều cao `0 < h_box ≤ 5%` chiều cao ảnh gốc, nhưng bị **YOLO26n Detect** (`Ultralytics 8.4.222`, `imgsz=640`, `conf=0.25`, đối chiếu 1–1 bằng thuật toán Hungarian ở ngưỡng `IoU ≥ 0.50`) **bỏ sót thật** sau khi xác minh trực quan.
 
-### 1.2. Mục tiêu nghiên cứu
+### 1.2. Giả thuyết và lý do chọn phương pháp
 
-Pilot được thực hiện nhằm:
+- **Giả thuyết:** Trong kho ứng viên đã có nhãn COCO (`labeled pool`), những ảnh có nhiều bbox `person` nhỏ không ghép được 1–1 ở ngưỡng `IoU ≥ 0.50` với dự đoán của YOLO26n có xác suất chứa ít nhất một ca bỏ sót người đi bộ nhỏ thật cao hơn so với lấy mẫu ngẫu nhiên từ cùng kho.
+- **Phương pháp đề xuất (`proposed`):** Chạy `YOLO26n Detect` trên toàn bộ kho 90 ảnh, ghép 1–1 tất cả bbox `person` (bao gồm cả hộp lớn để tránh khớp nhầm dự đoán của người lớn sang người nhỏ) bằng `scipy.optimize.linear_sum_assignment` với ngưỡng `IoU ≥ 0.50`, đếm số bbox người nhỏ chưa ghép (`auto_result = needs_review`) theo từng ảnh, rồi xếp hạng giảm dần (`suspected_misses` giảm dần, hòa thì theo `sample_id` tăng dần) để chọn top `K = 10` ảnh. Phương pháp hoàn toàn tất định (`seed = null`).
+- **Đối chứng (`baseline`):** Chọn ngẫu nhiên không hoàn lại `K = 10` ảnh từ cùng kho 90 ảnh bằng `random.Random(16).sample(...)` (`seed = 16`).
 
-- Khảo sát khả năng phát hiện người của mô hình YOLO26n Detect trên tập ảnh thử nghiệm.
-- Đối chiếu kết quả dự đoán của mô hình với Ground Truth (GT).
-- Xác định và phân loại các trường hợp phát hiện đúng, bỏ sót thật, khung Bounding Box lệch và trường hợp nhãn chưa đủ căn cứ.
-- Khảo sát khả năng sử dụng các ảnh có dấu hiệu lỗi phát hiện làm nguồn ứng viên cho quá trình tìm kiếm dữ liệu.
-- Chuẩn bị các ảnh minh họa phục vụ trình bày kết quả Pilot.
+### 1.3. Tài liệu kỹ thuật tham khảo
 
-### 1.3. Câu hỏi nghiên cứu
-
-Pilot tập trung vào các câu hỏi:
-
-- Mô hình có bỏ sót những người có kích thước nhỏ trong ảnh hay không?
-- Những trường hợp bỏ sót có thể được nhận diện thông qua việc đối chiếu Prediction với Ground Truth như thế nào?
-- Việc rà soát các ảnh có dấu hiệu lỗi phát hiện có thể hỗ trợ quá trình lựa chọn ảnh ứng viên hay không?
-- Những hạn chế nào cần được xem xét trước khi mở rộng thử nghiệm trên tập dữ liệu lớn hơn?
-
-### 1.4. Giả thuyết và hướng tiếp cận
-
-Nhóm giả định rằng những ảnh có dấu hiệu bất thường giữa kết quả dự đoán của mô hình và Ground Truth có thể được sử dụng làm nguồn ứng viên để rà soát các trường hợp người nhỏ bị bỏ sót.
-
-Hướng tiếp cận của Pilot là sử dụng kết quả dự đoán từ YOLO26n Detect, đối chiếu với Ground Truth và thực hiện kiểm tra thủ công để phân loại các trường hợp. Những ảnh có dấu hiệu bỏ sót thật sẽ được ghi nhận nhằm phục vụ phân tích và xây dựng hướng thử nghiệm tiếp theo.
-
-Pilot hiện được thực hiện trên phạm vi dữ liệu nhỏ nhằm kiểm tra quy trình và khả năng nhận diện lỗi. Kết quả của Pilot chưa được xem là kết luận tổng quát về hiệu năng của mô hình trên toàn bộ tập dữ liệu.
-
-### 1.5. Tài liệu nghiên cứu tham khảo
-
-Nhóm tham khảo tài liệu kỹ thuật của Ultralytics về Object Detection để tìm hiểu quy trình sử dụng mô hình phát hiện đối tượng, đầu ra Bounding Box, nhãn lớp và Confidence Score.
-
-Tài liệu tham khảo:
-
-- Ultralytics – Object Detection: https://docs.ultralytics.com/tasks/detect/
-
-Tài liệu cung cấp kiến thức về quy trình phát hiện đối tượng và các thành phần trong kết quả dự đoán. Đây là cơ sở kỹ thuật hỗ trợ nhóm hiểu và đối chiếu kết quả Prediction với Ground Truth trong Pilot.
+1. **Ultralytics – Object Detection Docs:** https://docs.ultralytics.com/tasks/detect/ — cung cấp đặc tả suy luận `detect`, định dạng hộp bao `xyxy`, nhãn lớp `person` (`cls=0`), ngưỡng tin cậy `conf` và cách xuất tệp dự đoán.
+2. **Microsoft COCO Dataset (Lin et al., ECCV 2014):** https://cocodataset.org/#home — nguồn ảnh `COCO 2017 val`, quy ước nhãn `person` (bao gồm cả người trên phương tiện, đòi hỏi bước xác minh người đi bộ hợp lệ) và giấy phép Creative Commons gắn theo từng ảnh Flickr.
 
 ---
 
 ## 2. Dữ liệu và quyền sử dụng
 
-### 2.1. Phạm vi dữ liệu Pilot
+### 2.1. Cách chia tập và quy mô
 
-Pilot được thực hiện trên một tập thử nghiệm gồm 10 ảnh nhằm kiểm tra quy trình đối chiếu kết quả dự đoán của mô hình với Ground Truth và rà soát các trường hợp có dấu hiệu người nhỏ bị bỏ sót.
+Tất cả 100 ảnh đều lấy từ **MS COCO 2017 validation** (`instances_val2017.json`), chọn cảnh đường phố/vỉa hè/giao thông có ít nhất một bbox `person` nhỏ (`≤ 5%` chiều cao ảnh gốc, không `iscrowd`) và được kê khai đầy đủ trong [data_manifest.csv](data_manifest.csv):
 
-Phạm vi Pilot được giới hạn ở việc kiểm tra quy trình, phân loại lỗi và lựa chọn các trường hợp minh họa. Tập thử nghiệm này chưa đại diện cho toàn bộ dữ liệu và chưa được sử dụng để đưa ra kết luận tổng quát về hiệu năng của mô hình.
+| Tập (`role`) | Số ảnh | Mục đích & quy tắc tách |
+|---|---:|---|
+| `dev` (Pilot cũ) | 9 | Xây dựng pipeline, kiểm tra ngưỡng và tạo minh họa Pilot (gồm 10 ảnh pilot ban đầu trừ 1 ảnh loại do lệch giấy phép). |
+| `excluded` | 1 | `coco-000000098392` thuộc pilot cũ bị loại (`rights_status=review`) vì giấy phép hiện tại trên Flickr (`CC BY-NC-SA 2.0`) khác metadata COCO (`CC BY 2.0`). |
+| `pool` (Kho đối chứng) | 90 | Kho ứng viên độc lập cho đối chứng `baseline` vs `proposed` (`728` bbox `person` không crowd, trong đó `258` bbox nhỏ). Không trùng ID, không trùng SHA-256 với tập `dev`, đã lọc gần trùng bằng `dHash`. |
+| **Tổng cộng** | **100** | Mọi mẫu trong [evidence/selected.csv](evidence/selected.csv) đều thuộc `role=pool` và `rights_status=allowed`. |
 
-### 2.2. Đối tượng được rà soát
+### 2.2. Quyền sử dụng và quyền chia sẻ
 
-Đối tượng rà soát chính là người xuất hiện trong ảnh (Pedestrian). Quá trình đánh giá tập trung vào những trường hợp có kích thước nhỏ, những trường hợp có dấu hiệu bị mô hình bỏ sót và những trường hợp cần kiểm tra lại Ground Truth.
-
-Trong quá trình rà soát, nhóm sử dụng các tiêu chí:
-
-- Đối tượng có thuộc phạm vi Pedestrian cần đánh giá hay không.
-- Đối tượng có Ground Truth phù hợp hay không.
-- Đối tượng có kết quả Prediction tương ứng hay không.
-- Trường hợp nào được xác định là bỏ sót thật.
-- Trường hợp nào cần xem xét thêm do khung Bounding Box lệch, nhãn chưa hợp lệ hoặc chưa đủ căn cứ xác nhận.
-
-### 2.3. Quy mô và phạm vi rà soát
-
-Pilot ban đầu sử dụng 10 ảnh để kiểm tra kết quả dự đoán và thực hiện rà soát thủ công.
-
-Quá trình kiểm tra được thực hiện trên các ảnh thử nghiệm, đối chiếu giữa Ground Truth và Prediction. Các trường hợp được ghi nhận theo từng đối tượng trong quá trình review, thay vì chỉ đánh giá tổng thể theo số lượng ảnh.
-
-Việc phân loại và thống kê được thực hiện trong phạm vi Pilot, nhằm đánh giá sơ bộ quy trình rà soát và chuẩn bị cho các thử nghiệm tiếp theo.
-
-### 2.4. Nguồn dữ liệu và quyền sử dụng
-
-Dữ liệu được sử dụng trong Pilot cần được xác định nguồn gốc, nguồn cung cấp, thông tin về giấy phép và phạm vi được phép sử dụng.
-
-Các thông tin về nguồn ảnh, quyền sử dụng, quyền chia sẻ và mục đích sử dụng cần được kiểm tra và ghi nhận trong Data Manifest của bài nộp.
-
-Đối với những dữ liệu chưa xác minh được quyền sử dụng hoặc quyền chia sẻ, nhóm không mặc nhiên xem dữ liệu đó là dữ liệu được phép công khai. Việc chia sẻ dữ liệu cần tuân thủ điều kiện sử dụng của nguồn dữ liệu tương ứng.
-
-### 2.5. Hạn chế về dữ liệu
-
-Pilot được thực hiện trên quy mô nhỏ với 10 ảnh, do đó có những hạn chế:
-
-- Số lượng ảnh thử nghiệm còn hạn chế.
-- Kết quả rà soát có thể phụ thuộc vào cách diễn giải Ground Truth và tiêu chí phân loại.
-- Chưa đánh giá trên một tập dữ liệu lớn, độc lập và có tính đại diện.
-- Chưa đủ căn cứ để khẳng định tỷ lệ bỏ sót của mô hình trên toàn bộ tập dữ liệu.
-- Các trường hợp chưa đủ căn cứ cần tiếp tục được xác minh trước khi sử dụng làm kết quả chính thức.
-
-Do đó, kết quả Pilot được sử dụng để kiểm tra quy trình và xác định hướng cải thiện, không thay thế cho đánh giá mô hình trên tập dữ liệu đầy đủ.
+- **Nhãn COCO:** thuộc COCO Consortium, giấy phép `CC BY 4.0`.
+- **Ảnh gốc (90 ảnh pool):** phân bố giấy phép theo COCO gồm `CC BY-NC-SA 2.0` (41 ảnh), `CC BY-NC 2.0` (26 ảnh), `CC BY 2.0` (15 ảnh), `CC BY-SA 2.0` (8 ảnh). Phù hợp cho mục đích đánh giá học thuật phi thương mại (`noncommercial lab evaluation`).
+- **Quyền chia sẻ minh họa:** Ảnh gốc toàn bộ kho không đưa lên repo công khai (`.gitignore` chặn `pilot_work/images/`, `pool_work/images/`, `pool_work/overlays/`). Nhóm chỉ giữ lại **7 ảnh minh họa overlay đã xác minh trang Flickr gốc (`source_page_check=photo_page`) và khớp giấy phép hiện hành**, ghi đầy đủ nguồn, tác giả, giấy phép và thay đổi (thêm khung GT/YOLO26n):
+  - **4 ảnh minh họa từ kho đối chứng (`pool`):** đặt tại `A/evidence/examples/` (`3` ảnh `CC BY 2.0` và `1` ảnh `CC BY-NC 2.0` cho báo cáo lab phi thương mại).
+  - **3 ảnh minh họa từ tập `dev` (Pilot):** đặt tại `A/DEMO/` (`1` ảnh `CC BY 2.0` và `2` ảnh `CC BY-SA 2.0`, giữ nguyên điều kiện ShareAlike).
+- **Giới hạn dữ liệu:** Nhãn `person` của COCO gộp cả người ngồi trên xe/tàu và người ngồi quán cà phê; cảnh ảnh đa số là đô thị châu Âu/Mỹ/Nhật từ Flickr, không đại diện riêng cho giao thông Việt Nam; lọc `dHash` giảm gần trùng nhưng không thay cho mã cảnh (`scene_id`) xác thực (`group_id=unknown` trong `data_manifest.csv`).
 
 ---
 
 ## 3. Cài đặt và chạy lại
 
-### 3.1. Mô hình sử dụng
+### 3.1. Môi trường và cấu hình cố định
 
-Pilot sử dụng mô hình YOLO26n Detect để thực hiện dự đoán đối tượng trên các ảnh thử nghiệm.
-
-Mô hình Detect trả về các thông tin liên quan đến đối tượng được phát hiện, bao gồm Bounding Box, nhãn lớp và Confidence Score. Các thông tin này được sử dụng để đối chiếu với Ground Truth và hỗ trợ quá trình review.
-
-### 3.2. Cấu hình thử nghiệm
-
-Các cấu hình được sử dụng trong Pilot:
-
-| Thành phần | Giá trị |
+| Thành phần | Giá trị thực chạy (từ `pool_work/run_config_pool.txt`) |
 |---|---|
-| Model | YOLO26n Detect |
-| Task | Object Detection |
-| Input size | 640 |
-| Confidence threshold | 0.25 |
-| IoU threshold đối chiếu | 0.50 |
-| Phạm vi thử nghiệm | 10 ảnh Pilot |
-| Phương pháp xác minh | Review thủ công |
+| Python / PyTorch / Ultralytics | `Python 3.13.15` · `torch 2.15.0+cpu` · `ultralytics 8.4.222` |
+| Mô hình | `YOLO26n Detect` (`pilot_work/yolo26n.pt`), lớp `person` (`cls=0`) |
+| Tham số suy luận & đối chiếu | `imgsz=640`, `conf=0.25`, `iou_match=0.50` (ghép 1–1 Hungarian trên toàn bộ GT `person`) |
+| Thiết bị & trạng thái chạy | `cpu`, xử lý `90/90` ảnh, `run_error=0` (`728` GT tổng, `258` GT nhỏ, `19` tự khớp, `239` nghi sót) |
+| Khóa danh sách đối chứng | `K=10` mỗi cách, `baseline seed=16`, `proposed` tất định (`seed=null`) → `17` ảnh duy nhất (`3` ảnh trùng giữa 2 danh sách) |
 
-Các cấu hình trên được sử dụng trong phạm vi Pilot. Khi mở rộng thử nghiệm, nhóm cần giữ cấu hình nhất quán giữa các phương pháp đối chứng để bảo đảm khả năng so sánh.
+### 3.2. Lệnh chạy lại (PowerShell từ thư mục gốc repo)
 
-### 3.3. Quy trình thực hiện
+```powershell
+# 1) Suy luận YOLO26n trên 90 ảnh pool và ghép 1-1 GT/Prediction
+$pool = "pool_work"
+python pilot_work/run_trai_pipeline.py `
+  --images-dir "$pool/images" `
+  --gt-csv "$pool/people_gt.csv" `
+  --run-predict --imgsz 640 --conf 0.25 --iou-thres 0.50 `
+  --out-csv "$pool/candidates_pool.csv" `
+  --overlay-dir "$pool/overlays" `
+  --config-log "$pool/run_config_pool.txt"
 
-Quy trình Pilot được thực hiện theo các bước:
+# 2) Khóa hai danh sách K=10 (seed=16) và sinh bảng review ẩn phương pháp
+python "$pool/submission_support/day16_score.py" lock `
+  --manifest "$pool/submission_support/data_manifest.csv" `
+  --gt "$pool/people_gt.csv" `
+  --candidates "$pool/candidates_pool.csv" `
+  --k 10 --seed 16 --out "$pool/review"
 
-1. Chuẩn bị tập ảnh thử nghiệm và Ground Truth.
-2. Chạy mô hình YOLO26n Detect trên tập ảnh.
-3. Thu thập kết quả Prediction từ mô hình.
-4. Đối chiếu Prediction với Ground Truth dựa trên Bounding Box và IoU.
-5. Rà soát thủ công các trường hợp có dấu hiệu bỏ sót hoặc bất thường.
-6. Phân loại kết quả review.
-7. Tổng hợp số liệu và lựa chọn ảnh minh họa.
-8. Ghi nhận hạn chế và đề xuất hướng thử nghiệm tiếp theo.
-
-### 3.4. Tiêu chí đối chiếu
-
-IoU (Intersection over Union) được sử dụng để đo mức độ chồng lấn giữa Bounding Box dự đoán và Bounding Box Ground Truth.
-
-Trong Pilot, ngưỡng IoU 0.50 được sử dụng làm tiêu chí đối chiếu cho quá trình kiểm tra.
-
-Việc đối chiếu không chỉ dựa trên IoU mà còn kết hợp kiểm tra nhãn, phạm vi đối tượng và kết quả review thủ công để tránh kết luận sai đối với những trường hợp khó xác định.
-
-### 3.5. Khả năng tái thực hiện
-
-Để có thể tái thực hiện Pilot, cần duy trì các thông tin:
-
-- Tập ảnh sử dụng trong thử nghiệm.
-- Ground Truth tương ứng.
-- Phiên bản mô hình.
-- Cấu hình chạy mô hình.
-- Confidence threshold.
-- IoU threshold.
-- Kết quả Prediction.
-- Bảng Review.
-- Kết quả tổng hợp.
-
-Các thông tin này cần được lưu trữ trong repository hoặc các thư mục evidence tương ứng nhằm phục vụ kiểm tra và tái thực hiện.
+# 3) Sau khi hoàn tất xác minh 17 ảnh duy nhất (evidence/review_log.csv), xuất bảng chọn & chấm điểm
+# (Lưu ý: day16_score.py yêu cầu cờ nhị phân true/false; báo cáo dưới đây trình bày song song cả
+#  tỷ lệ bảo thủ trên K=10 và tỷ lệ loại 3 ca uncertain.)
+```
 
 ---
 
 ## 4. Đối chứng và kết quả
 
-### 4.1. Kết quả rà soát Pilot
+### 4.1. Quy trình xác minh ẩn phương pháp (Blinded Verification)
 
-Pilot được thực hiện trên 10 ảnh thử nghiệm. Trong quá trình rà soát, nhóm ghi nhận 28 dòng review theo đối tượng và phân loại các trường hợp dựa trên kết quả đối chiếu Prediction với Ground Truth.
+Sau khi khóa hai danh sách trong `pool_work/review/locked_lists.csv`, 17 ảnh duy nhất (`10 + 10 - 3` ảnh trùng) cùng 17 overlay và **94 crop phóng đại** của các bbox `person` nhỏ được bàn giao độc lập (`quang_handoff_17_anh.zip`), **không kèm nhãn phương pháp (`baseline`/`proposed`) hay điểm xếp hạng (`ranking_trace.csv`)**. Quá trình rà soát 94 crop (có hỗ trợ AI rà ảnh, không đọc `locked_lists.csv` hay `ranking_trace.csv`) phân loại từng crop thành 5 nhóm và lưu nguyên văn tại [evidence/review_log.csv](evidence/review_log.csv):
 
-Kết quả rà soát sơ bộ:
+- Tổng trên 17 ảnh duy nhất (**94 crop nhỏ**): **47** bỏ sót thật (`true miss`), **3** khớp (`matched`), **4** khung lệch (`box mismatch`), **19** ngoài phạm vi người đi bộ (người trên xe/tàu hoặc ngồi bàn), và **21** chưa đủ căn cứ (`uncertain`).
+- Kết luận cấp ảnh trên 17 ảnh duy nhất: **10** ảnh có lỗi thật (`1`), **4** ảnh không có lỗi người đi bộ (`0`), và **3** ảnh `uncertain` (`coco-000000210273`, `coco-000000363188`, `coco-000000039484`).
+- **Quy ước xử lý `uncertain`:** Trong [evidence/review_log.csv](evidence/review_log.csv), nhóm giữ nguyên trạng thái `uncertain` và **không đổi `uncertain` thành `0`**. Để tuân thủ định dạng cờ nhị phân `true`/`false` của [evidence/selected.csv](evidence/selected.csv) theo schema `day16-codex-v1`, 3 ảnh `uncertain` được ánh xạ bảo thủ sang `false` (nghĩa là *chưa xác minh được lỗi mục tiêu*) kèm ghi chú rõ trong cột `reference`, đồng thời báo cáo **song song cả hai cách tính tỷ lệ và biên độ nhạy**.
 
-| Nhóm kết quả | Số lượng |
-|---|---:|
-| Bỏ sót thật (True Miss) | 14 |
-| Khớp (Matched) | 4 |
-| Khung Bounding Box lệch (Box Mismatch) | 1 |
-| Nhãn sai hoặc chưa đủ căn cứ | 9 |
-| Tổng số dòng review | 28 |
+### 4.2. Bảng tổng hợp kết quả đối chứng (Đơn vị: ảnh)
 
-Các số liệu trên phản ánh kết quả rà soát Pilot ban đầu. Những trường hợp chưa đủ căn cứ cần được kiểm tra lại trước khi sử dụng làm kết quả cuối cùng.
+| Cách tính | Baseline (`seed=16`) | Proposed (Top-K nghi sót) | Mức chênh (Proposed − Baseline) |
+|---|---:|---:|---:|
+| **1. Tỷ lệ bảo thủ theo K cố định (`K = 10`, cờ `verified=true` trong `selected.csv`)** | **4/10 (40.0%)** | **8/10 (80.0%)** | **+40.0 điểm phần trăm** |
+| **2. Tỷ lệ trên tập xác minh được (loại `uncertain` khỏi mẫu số, theo `review_log.csv`)** | **4/8 (50.0%)** | **8/9 (88.9%)** | **+38.9 điểm phần trăm** |
+| Biên bất lợi nhất cho Proposed (giả sử 2 `uncertain` Baseline = đúng, 1 `uncertain` Proposed = sai) | 6/10 (60.0%) | 8/10 (80.0%) | **+20.0 điểm phần trăm** |
+| Biên thuận lợi nhất cho Proposed (giả sử 2 `uncertain` Baseline = sai, 1 `uncertain` Proposed = đúng) | 4/10 (40.0%) | 9/10 (90.0%) | **+50.0 điểm phần trăm** |
 
-### 4.2. Phạm vi đối tượng đủ điều kiện rà soát
+> **Kết luận đối chứng:** Dù tính theo mẫu số cố định `K = 10` (**80.0% vs 40.0%**, chênh **+40.0 điểm phần trăm**) hay loại 3 ca `uncertain` khỏi mẫu số (**88.9% vs 50.0%**, chênh **+38.9 điểm phần trăm**), phương pháp đề xuất đều vượt rõ rệt so với chọn ngẫu nhiên. Ngay cả ở biên độ nhạy bất lợi nhất cho Proposed, mức chênh vẫn đạt **+20.0 điểm phần trăm**.
 
-Trong 28 dòng review, kết quả phân loại sơ bộ theo tiêu chí Pedestrian Eligible được ghi nhận:
+### 4.3. Bảng chi tiết từng ảnh đã chọn
 
-| Trạng thái | Số lượng |
-|---|---:|
-| Eligible – Có | 19 |
-| Chưa rõ | 5 |
-| Không | 4 |
-| Tổng | 28 |
+#### A. Danh sách Baseline (`method=baseline`, `K=10`, `seed=16`)
 
-Trong 19 trường hợp được xác định là Eligible, kết quả phân loại sơ bộ gồm:
+| Rank | `sample_id` | Nghi sót tự động | Tổng crop | Bỏ sót thật | Ngoài phạm vi | Chưa rõ | Kết luận `review_log` | Cờ `selected.csv` | Trùng Proposed? |
+|---:|---|---:|---:|---:|---:|---:|---|---|---|
+| 1 | `coco-000000306893` | 7 | 8 | 0 | 8 | 0 | `0` (người trên tàu điện) | `false` | Có (rank 5) |
+| 2 | `coco-000000395801` | 4 | 4 | 1 | 0 | 1 | `1` (2 khung lệch, 1 bỏ sót thật) | `true` | Không |
+| 3 | `coco-000000396338` | 0 | 1 | 0 | 1 | 0 | `0` (người trong cabin xe tải) | `false` | Không |
+| 4 | `coco-000000266981` | 8 | 9 | 7 | 0 | 1 | `1` (1 khớp, 7 bỏ sót thật) | `true` | Có (rank 4) |
+| 5 | `coco-000000338625` | 2 | 3 | 2 | 1 | 0 | `1` (1 trên xe buýt, 2 bỏ sót thật) | `true` | Không |
+| 6 | `coco-000000210273` | 2 | 2 | 0 | 0 | 2 | `uncertain` | `false` *(bảo thủ)* | Không |
+| 7 | `coco-000000363188` | 1 | 1 | 0 | 0 | 1 | `uncertain` | `false` *(bảo thủ)* | Không |
+| 8 | `coco-000000006040` | 2 | 2 | 0 | 2 | 0 | `0` (hành khách sau kính tàu) | `false` | Không |
+| 9 | `coco-000000336658` | 7 | 7 | 2 | 0 | 4 | `1` (1 khung lệch, 2 bỏ sót thật) | `true` | Có (rank 6) |
+| 10 | `coco-000000553511` | 1 | 1 | 0 | 1 | 0 | `0` (lái xe trong cabin SUV) | `false` | Không |
 
-| Nhóm | Số lượng |
-|---|---:|
-| Bỏ sót thật | 14 |
-| Khớp | 4 |
-| Box Mismatch | 1 |
-| Tổng | 19 |
+#### B. Danh sách Proposed (`method=proposed`, `K=10`, xếp theo `suspected_misses` giảm dần)
 
-### 4.3. Tỷ lệ ghi nhận trong Pilot
+| Rank | `sample_id` | Nghi sót tự động | Tổng crop | Bỏ sót thật | Ngoài phạm vi | Chưa rõ | Kết luận `review_log` | Cờ `selected.csv` | Trùng Baseline? |
+|---:|---|---:|---:|---:|---:|---:|---|---|---|
+| 1 | `coco-000000094751` | 11 | 11 | 9 | 0 | 2 | `1` (0 dự đoán person; 9 bỏ sót thật) | `true` | Không |
+| 2 | `coco-000000135890` | 9 | 9 | 7 | 0 | 2 | `1` (7 bỏ sót thật trong cảnh thiếu sáng) | `true` | Không |
+| 3 | `coco-000000243034` | 9 | 9 | 2 | 2 | 4 | `1` (1 khung lệch, 2 bỏ sót thật) | `true` | Không |
+| 4 | `coco-000000266981` | 8 | 9 | 7 | 0 | 1 | `1` (1 khớp, 7 bỏ sót thật) | `true` | Có (rank 4) |
+| 5 | `coco-000000306893` | 7 | 8 | 0 | 8 | 0 | `0` (toàn bộ 8 GT là hành khách tàu) | `false` | Có (rank 1) |
+| 6 | `coco-000000336658` | 7 | 7 | 2 | 0 | 4 | `1` (1 khung lệch, 2 bỏ sót thật) | `true` | Có (rank 9) |
+| 7 | `coco-000000463522` | 7 | 7 | 6 | 0 | 1 | `1` (6 bỏ sót thật ở vỉa hè xa) | `true` | Không |
+| 8 | `coco-000000028993` | 6 | 8 | 5 | 0 | 1 | `1` (2 khớp, 5 bỏ sót thật) | `true` | Không |
+| 9 | `coco-000000039484` | 6 | 6 | 0 | 4 | 2 | `uncertain` (4 ngồi bàn, 2 chưa rõ tư thế) | `false` *(bảo thủ)* | Không |
+| 10 | `coco-000000105923` | 6 | 6 | 6 | 0 | 0 | `1` (0 dự đoán person; 6 bỏ sót thật) | `true` | Không |
 
-Trong phạm vi 19 trường hợp Eligible đã được rà soát sơ bộ, có 14 trường hợp được ghi nhận là bỏ sót thật.
+### 4.4. Tách bạch kết quả Pilot (`dev`, 10 ảnh)
 
-Tỷ lệ bỏ sót ghi nhận trong Pilot được tính:
-
-14 / 19 × 100 = 73.68%
-
-Tỷ lệ 73.68% là tỷ lệ các trường hợp được ghi nhận là True Miss trong tập đối tượng Eligible của Pilot. Đây không phải Recall, False Negative Rate hoặc tỷ lệ bỏ sót của mô hình trên toàn bộ dataset.
-
-Kết quả này chỉ phản ánh tập review Pilot đã thực hiện và cần được xác minh thêm về tiêu chí, tính độc lập của mẫu và độ tin cậy của Ground Truth.
-
-### 4.4. Đối chứng với phương pháp chọn ngẫu nhiên
-
-Theo định hướng bài toán, nhóm cần so sánh phương pháp lựa chọn ảnh có dấu hiệu lỗi phát hiện với phương pháp lựa chọn ngẫu nhiên (Random Baseline).
-
-Hai phương pháp cần sử dụng cùng nguồn ảnh ứng viên và cùng số lượng ảnh K. Các ảnh sau khi lựa chọn cần được xác minh theo cùng một tiêu chí để tính tỷ lệ ảnh chứa lỗi mục tiêu.
-
-Trong Pilot hiện tại, nhóm đã thực hiện rà soát 10 ảnh và ghi nhận các trường hợp có dấu hiệu bỏ sót. Tuy nhiên, chưa có kết quả đối chứng Random Baseline được xác minh đầy đủ trong báo cáo này.
-
-Do đó, kết quả so sánh giữa Baseline và Proposed chưa được kết luận. Việc so sánh cần được thực hiện trong bước thử nghiệm tiếp theo.
-
-### 4.5. Ý nghĩa của kết quả Pilot
-
-Kết quả Pilot cho thấy nhóm đã thực hiện được quy trình chạy mô hình, đối chiếu Prediction với Ground Truth và phân loại các trường hợp review.
-
-Việc ghi nhận những trường hợp bỏ sót thật giúp nhóm xác định các ảnh có dấu hiệu cần được kiểm tra thêm, đồng thời cung cấp cơ sở để xây dựng quy trình lựa chọn ảnh ứng viên trong thử nghiệm mở rộng.
-
-Kết quả Pilot hiện mang tính khảo sát quy trình và phân tích ban đầu, chưa đủ căn cứ để kết luận phương pháp lựa chọn ảnh của nhóm tốt hơn phương pháp chọn ngẫu nhiên.
+Trong giai đoạn phát triển quy trình (`dev`), nhóm đã chạy thử trên 10 ảnh pilot (`28` bbox nhỏ: `19` hợp lệ gồm `14` bỏ sót thật, `4` khớp, `1` khung lệch; `9` nhãn sai/chưa rõ; tỷ lệ theo đối tượng `14/19 = 73.68%`, `8/10` ảnh có bỏ sót thật — chi tiết tại [DEMO/pilot_summary.md](DEMO/pilot_summary.md)). **Các con số Pilot này chỉ phục vụ kiểm tra quy trình trên tập `dev`, hoàn toàn tách biệt và không dùng làm kết quả đối chứng trên kho 90 ảnh.**
 
 ---
 
-## 5. Phân tích lỗi và bước tiếp theo
+## 5. Phân tích lỗi, giới hạn và bước tiếp theo
 
-### 5.1. Phân tích các loại lỗi
+### 5.1. Ca sai điển hình của phương pháp Proposed (`coco-000000306893`, Rank 5)
 
-Trong quá trình review, nhóm ghi nhận các trường hợp có kết quả khác nhau giữa Prediction và Ground Truth.
+- **Hiện tượng:** `coco-000000306893` đứng **hạng 5** trong danh sách Proposed với `7` nghi sót tự động (`8` bbox `person` nhỏ trong GT, `1` khớp ở `conf=0.30`). Tuy nhiên, sau khi rà tất cả 8 crop, **cả 8/8 đối tượng đều là hành khách ngồi sau cửa kính tàu điện**, không thuộc phạm vi người đi bộ trên đường (`verified=false`).
+- **Nguyên nhân gốc:** Nhãn `person` của COCO không phân biệt *người đi bộ ngoài đường* với *hành khách/lái xe trong phương tiện*. Tương tự, ở danh sách Baseline, 3 ảnh `false` còn lại (`coco-000000396338`, `coco-000000006040`, `coco-000000553511`) cũng đều rơi vào tình huống người trong cabin xe tải, tàu điện hoặc SUV.
+- **Hướng khắc phục:** Trước khi xếp hạng, có thể lọc giảm trọng số những bbox `person` nhỏ nằm hoàn toàn bên trong bbox phương tiện (`bus`, `train`, `car`, `truck`) với tỷ lệ giao `IoA ≥ 0.80` để loại bớt hành khách sau kính xe khỏi top ứng viên.
 
-Các nhóm trường hợp gồm:
+### 5.2. Ca chưa đủ căn cứ (`uncertain`) và khung lệch (`box mismatch`)
 
-- True Miss: đối tượng thuộc phạm vi đánh giá nhưng không có Prediction tương ứng.
-- Matched: đối tượng có Prediction tương ứng đáp ứng tiêu chí đối chiếu.
-- Box Mismatch: đối tượng có dấu hiệu được phát hiện nhưng Bounding Box chưa đáp ứng tiêu chí đối chiếu.
-- Label Invalid hoặc Uncertain: trường hợp nhãn không hợp lệ, chưa đủ căn cứ hoặc cần xác minh thêm.
+- **Ca `uncertain` (`3/17` ảnh):** `coco-000000210273` (2 crop chồng lấn xe đạp/xe buýt, model đã có khung `0.29` và `0.26` phủ rộng sang người kế bên), `coco-000000363188` (1 crop chỉ thấy đỉnh đầu sau đám đông), và `coco-000000039484` (4 người ngồi bàn ngoài quán cà phê + 2 người bị SUV/bàn ghế che, không rõ đứng hay ngồi). Việc tách riêng `uncertain` tránh làm méo kết quả theo bất kỳ chiều nào.
+- **Khung lệch (`4` crop trên `3` ảnh):** Ở `coco-000000395801` (`person_id=1695114, 1746489`), `coco-000000336658` (`2011384`) và `coco-000000243034` (`1699976`), GT chỉ khoanh phần đầu hoặc phần thân bị che, trong khi YOLO26n bao toàn thân (`IoU < 0.50`). Bộ ghép tự động gắn cờ `needs_review`, nhưng bước xác minh loại đúng các ca này khỏi lỗi bỏ sót thật.
 
-Việc phân loại các trường hợp trên giúp hạn chế việc xem mọi bất thường của Prediction đều là lỗi bỏ sót thật.
+### 5.3. Giới hạn của thử nghiệm hiện tại
 
-### 5.2. Hạn chế của Pilot
-
-Pilot hiện có các hạn chế:
-
-- Quy mô thử nghiệm nhỏ, chỉ gồm 10 ảnh.
-- Số lượng review chưa đủ để đại diện cho toàn bộ dataset.
-- Một số trường hợp cần xác minh thêm về phạm vi đối tượng và Ground Truth.
-- Chưa thực hiện đối chứng Random Baseline hoàn chỉnh.
-- Chưa đánh giá hiệu quả phương pháp trên một tập ảnh mở rộng độc lập.
-- Tỷ lệ ghi nhận trong Pilot chưa thể đại diện cho hiệu năng chung của mô hình.
-
-### 5.3. Hướng phát triển tiếp theo
-
-Các bước tiếp theo được đề xuất:
-
-1. Rà soát lại những trường hợp Label Invalid hoặc Uncertain.
-2. Xác minh Ground Truth đối với các trường hợp chưa đủ căn cứ.
-3. Hoàn thiện danh sách ảnh ứng viên có dấu hiệu True Miss.
-4. Xây dựng phương pháp lựa chọn ảnh Proposed.
-5. Thực hiện Random Baseline trên cùng nguồn ảnh và cùng số lượng K.
-6. Review kết quả của hai phương pháp theo cùng tiêu chí.
-7. Tổng hợp tỷ lệ ảnh chứa lỗi mục tiêu của mỗi phương pháp.
-8. Mở rộng thử nghiệm trên tập ảnh lớn hơn.
-9. Ghi nhận kết quả, hạn chế và khả năng tái thực hiện.
-
-### 5.4. Kết luận phân tích
-
-Pilot giúp nhóm kiểm tra bước đầu quy trình rà soát các trường hợp người nhỏ bị bỏ sót và xác định các vấn đề cần tiếp tục kiểm tra trong quá trình xây dựng phương pháp lựa chọn ảnh.
-
-Các kết quả hiện tại được sử dụng làm cơ sở cho thử nghiệm tiếp theo. Nhóm chưa đưa ra kết luận về hiệu quả vượt trội của Proposed so với Random Baseline cho đến khi hoàn thành đối chứng và xác minh kết quả.
+1. **Giả thiết kho đã có nhãn (`labeled pool`):** Phương pháp xếp hạng hiện tại sử dụng bbox GT COCO của kho 90 ảnh để đếm nghi sót. Nếu áp dụng cho kho ảnh **chưa gán nhãn** ngoài thực tế, cần thay tín hiệu xếp hạng bằng phương pháp không cần GT (ví dụ: chênh lệch giữa suy luận toàn ảnh `imgsz=640` và suy luận cắt ô phóng đại SAHI/tiling hoặc mô hình giáo viên lớn hơn như YOLO26l/x).
+2. **Cỡ mẫu `K = 10` còn nhỏ** (17 ảnh duy nhất), do đó khoảng tin cậy thống kê của tỷ lệ còn rộng; nên mở rộng lên `K = 25–30` nếu có thêm nhân lực rà ảnh.
+3. **Phương pháp xác minh 17 ảnh:** Nhật ký rà 94 crop được thực hiện bằng AI hỗ trợ rà ảnh ở chế độ ẩn xếp hạng (`blinded`). Ở bước hoàn thiện sản xuất, nên có thêm vòng kiểm tra chéo độc lập của người gán nhãn thứ hai trên toàn bộ 17 ảnh (đặc biệt là 3 ảnh `uncertain`) để tính độ đồng thuận (Cohen's kappa).
 
 ---
 
-## 6. Demo và đóng góp
+## 6. Minh họa được phép chia sẻ và đóng góp
 
-### 6.1. Mục tiêu Demo
+### 6.1. Ảnh minh họa từ kho đối chứng (`pool` — `A/evidence/examples/`)
 
-Demo được thực hiện nhằm minh họa quy trình đối chiếu Prediction với Ground Truth và các trường hợp có dấu hiệu người nhỏ bị bỏ sót được ghi nhận trong Pilot.
+Tất cả 4 ảnh dưới đây đều đã xác minh trực tiếp trang Flickr gốc (`source_page_check=photo_page`) với giấy phép khớp metadata COCO. Nhóm đã tạo ảnh so sánh ghép đôi (trái: GT COCO — đỏ = nghi sót, xanh = khớp, xám = người lớn; phải: dự đoán YOLO26n màu xanh dương kèm `conf`).
 
-Các ảnh minh họa được lựa chọn nhằm giúp người xem hiểu cách nhóm rà soát, phân loại và xác định các trường hợp cần kiểm tra thêm.
+#### Minh họa 1 – `coco-000000094751` (Proposed Rank #1 · `verified=true` · 9 bỏ sót thật / 11 GT nhỏ)
 
-### 6.2. Các ảnh minh họa
+![Minh họa 1 – 000000094751](evidence/examples/000000094751_compare.jpg)
 
-#### Demo 1 – 000000032941
+- **Phân tích:** YOLO26n không phát hiện bất kỳ người nào (`0 person`) dù có 11 bbox người nhỏ dọc lối đi bộ ven biển phía sau lan can; xác minh ghi nhận **9 ca bỏ sót thật** rõ đầu/thân (`1188572, 1725163, 1732800, 433375, 468539, 518094, 524395, 554861, 565284`) và 2 ca chưa rõ do cột biển che (`2026687, 2032597`).
+- **Nguồn & giấy phép:** *"This way. No! That way. Wrong! Go this. . . . . ."* bởi **elsie** ([Flickr](https://www.flickr.com/photos/elsie/9572416/)), giấy phép [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). *Thay đổi:* ghép đôi trái/phải và vẽ khung GT/YOLO26n phục vụ minh họa Day 16.
 
-Ảnh minh họa được sử dụng để trình bày quá trình đối chiếu giữa Prediction và Ground Truth, đồng thời minh họa các trường hợp được ghi nhận trong review.
+#### Minh họa 2 – `coco-000000028993` (Proposed Rank #8 · `verified=true` · 5 bỏ sót thật, 2 khớp, 1 chưa rõ)
 
+![Minh họa 2 – 000000028993](evidence/examples/000000028993_compare.jpg)
 
-<img width="924" height="670" alt="000000032941_compare" src="https://github.com/user-attachments/assets/9e0fcffa-6eef-471b-9d25-5635832d0e8c" />
+- **Phân tích:** Trong cụm người đi bộ ở xa sau dãy trụ cứu hỏa vàng, YOLO26n khớp được **2 người** (`1721399` với `conf=0.56`, `1732681` với `conf=0.27`, khung xanh lá) nhưng bỏ sót **5 người đi bộ nhỏ** kế bên (`1686840, 1742075, 1753064, 1759561, 1760015`, khung đỏ); 1 người chồng lấn để `uncertain` (`1739537`).
+- **Nguồn & giấy phép:** *"Only built for gold hydrants."* bởi **55667141@N08** ([Flickr](https://www.flickr.com/photos/55667141@N08/5355925412/)), giấy phép [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). *Thay đổi:* ghép đôi trái/phải và vẽ khung GT/YOLO26n phục vụ minh họa Day 16.
 
-#### Demo 2 – 000000142472
+#### Minh họa 3 – `coco-000000210273` (Baseline Rank #6 · `review=uncertain` · ánh xạ bảo thủ `false`)
 
-Ảnh minh họa được sử dụng để trình bày các trường hợp True Miss được ghi nhận trong quá trình rà soát.
+![Minh họa 3 – 000000210273](evidence/examples/000000210273_compare.jpg)
 
+- **Phân tích:** Minh họa một ca mơ hồ điển hình: cả 2 bbox nhỏ (`1678049` sát nhóm xe đạp gần dải phân cách, `2205257` bị xe buýt xanh che phần dưới) đều nằm trong vùng YOLO26n đã dự đoán khung rộng hơn (`p 0.29` và `p 0.26`), không đủ căn cứ tách chắc một người đi bộ độc lập bị bỏ sót. Vì vậy ca này được giữ `uncertain` trong nhật ký rà ảnh, tách khỏi mẫu số khi tính tỷ lệ xác minh được (`4/8` vs `8/9`).
+- **Nguồn & giấy phép:** *"Wuhan | Bussirong"* bởi **toehk** ([Flickr](https://www.flickr.com/photos/toehk/5336041838/)), giấy phép [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). *Thay đổi:* ghép đôi trái/phải và vẽ khung GT/YOLO26n phục vụ minh họa Day 16.
 
-<img width="1288" height="510" alt="000000142472_compare" src="https://github.com/user-attachments/assets/80534f2a-39d0-45e2-aee3-6972d6a27bd7" />
+#### Minh họa 4 – `coco-000000396338` (Baseline Rank #3 · `verified=false` · ngoài phạm vi người đi bộ)
 
+![Minh họa 4 – 000000396338](evidence/examples/000000396338_compare.jpg)
 
-#### Demo 3 – 000000369812
+- **Phân tích:** Minh họa ca âm tính (`verified=false`): bbox nhỏ duy nhất (`1252167`) là người ngồi trong cabin xe tải trắng (ngoài phạm vi người đi bộ) và thực tế mô hình cũng đã phát hiện khung này (`p 0.44`).
+- **Nguồn & giấy phép:** *"0521-R1"* bởi **drgregorybuford** ([Flickr](https://www.flickr.com/photos/drgregorybuford/8027479332/)), giấy phép [CC BY-NC 2.0](https://creativecommons.org/licenses/by-nc/2.0/) (dùng cho báo cáo học thuật phi thương mại). *Thay đổi:* ghép đôi trái/phải và vẽ khung GT/YOLO26n phục vụ minh họa Day 16.
 
-Ảnh minh họa được sử dụng để trình bày các trường hợp cần đối chiếu và kiểm tra giữa Prediction với Ground Truth.
+### 6.2. Ảnh minh họa bổ sung từ tập Pilot (`dev` — `A/DEMO/`)
 
+Nhóm vẫn giữ 3 ảnh minh họa Pilot sẵn có (chi tiết tại [DEMO/demo_01_000000032941.md](DEMO/demo_01_000000032941.md), [DEMO/demo_02_000000142472.md](DEMO/demo_02_000000142472.md), [DEMO/demo_03_000000369812.md](DEMO/demo_03_000000369812.md)):
 
-<img width="1288" height="667" alt="000000369812_compare" src="https://github.com/user-attachments/assets/36f11bc5-fe12-453e-99c7-697de76c37ed" />
+- `DEMO/000000032941_compare.jpg` — *"Damaged Traffic Light - Junction of High Road & White Hart Lane"*, Flickr **alanstanton** ([link](https://www.flickr.com/photos/alanstanton/8224728949/)), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) *(overlay GT/YOLO26n, giữ nguyên điều kiện chia sẻ tương tự BY-SA 2.0)*.
+- `DEMO/000000142472_compare.jpg` — *"Golders Green Road, Golders Green - shops"*, Flickr **ell-r-brown** ([link](https://www.flickr.com/photos/ell-r-brown/7871818696/)), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) *(overlay GT/YOLO26n)*.
+- `DEMO/000000369812_compare.jpg` — *"Newlon - Somebody waived the rules?"*, Flickr **alanstanton** ([link](https://www.flickr.com/photos/alanstanton/7098368435/)), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) *(overlay GT/YOLO26n, giữ nguyên điều kiện chia sẻ tương tự BY-SA 2.0)*.
 
+### 6.3. Đóng góp của nhóm
 
-Các hình ảnh Demo cần được kiểm tra cùng với bảng review tương ứng nhằm bảo đảm nội dung trình bày phản ánh đúng kết quả thực tế.
-
-### 6.3. Quy trình trình bày Demo
-
-Quy trình trình bày:
-
-1. Giới thiệu bài toán tìm thêm ảnh có người nhỏ bị bỏ sót.
-2. Giới thiệu mô hình và cấu hình sử dụng trong Pilot.
-3. Trình bày ảnh gốc và Ground Truth.
-4. Trình bày kết quả Prediction.
-5. Đối chiếu các trường hợp được ghi nhận trong Review.
-6. Giải thích các trường hợp True Miss, Matched, Box Mismatch hoặc Uncertain.
-7. Trình bày kết quả Pilot và những hạn chế.
-8. Giới thiệu hướng phát triển tiếp theo.
-
-
-### 6.5. Kết luận
-
-Pilot là bước thử nghiệm ban đầu nhằm khảo sát quy trình tìm kiếm và rà soát các trường hợp người nhỏ bị mô hình phát hiện bỏ sót.
-
-Thông qua việc chạy mô hình, đối chiếu Prediction với Ground Truth, thực hiện review và tổng hợp kết quả, nhóm đã ghi nhận các trường hợp cần kiểm tra và xây dựng hướng thử nghiệm tiếp theo.
-
-Để đánh giá đầy đủ hiệu quả của phương pháp lựa chọn ảnh, nhóm cần hoàn thiện đối chứng Random Baseline, xác minh dữ liệu và mở rộng thử nghiệm trên tập ảnh lớn hơn.
-
-Kết quả Pilot hiện được sử dụng làm cơ sở cho quá trình nghiên cứu và cải thiện quy trình lựa chọn dữ liệu, chưa phải kết luận cuối cùng về hiệu năng mô hình hoặc tính vượt trội của phương pháp.
+| Thành viên / Vai trò | Phần việc thực hiện |
+|---|---|
+| **Dũng** | Điều phối đề A, tách tập `dev` (Pilot) vs `pool` (90 ảnh COCO), tổng hợp quyền dữ liệu và rà soát bài nộp cuối. |
+| **Đá** | Tuyển lọc 90 ảnh pool từ COCO 2017 val, kiểm tra trùng ID/SHA-256/dHash, đối chiếu nguồn Flickr/giấy phép (`sources.csv`, `data_manifest.csv`) và chuẩn bị `day16_score.py`. |
+| **Trại** | Xây dựng và chạy `pilot_work/run_trai_pipeline.py` (YOLO26n Detect + ghép 1–1 Hungarian + sinh overlay và 94 crop), khóa danh sách đối chứng `K=10, seed=16`. |
+| **Quang** | Thực hiện rà soát 17 ảnh duy nhất (94 crop) ở chế độ ẩn phương pháp/xếp hạng (có hỗ trợ AI rà ảnh), lập nhật ký `review_log.csv` phân rõ bỏ sót thật, khung lệch, ngoài phạm vi và `uncertain`. |
+| **Hùng** | Tổng hợp kết quả đối chứng, xuất `A/evidence/selected.csv`, hoàn thiện `A/submission.json`, `A/report.md`, `A/README.md` và lựa chọn ảnh minh họa được phép chia sẻ. |

@@ -1,1 +1,21 @@
 method,rank,sample_id,verified,reference
+baseline,1,coco-000000306893,false,evidence/review_log.csv#coco-000000306893; person_id=1254875; person_id=1265606; person_id=1276184; person_id=1276540; person_id=2030635; person_id=2033669; person_id=2034157; person_id=2034256
+baseline,2,coco-000000395801,true,evidence/review_log.csv#coco-000000395801; person_id=1695114; person_id=1744378; person_id=1746489; person_id=2012045
+baseline,3,coco-000000396338,false,evidence/examples/000000396338_compare.jpg; evidence/review_log.csv#coco-000000396338; person_id=1252167
+baseline,4,coco-000000266981,true,evidence/review_log.csv#coco-000000266981; person_id=1218047; person_id=1240186; person_id=1243062; person_id=2014046; person_id=2165166; person_id=2165744; person_id=263663; person_id=445597; person_id=485280
+baseline,5,coco-000000338625,true,evidence/review_log.csv#coco-000000338625; person_id=1219352; person_id=234692; person_id=234849
+baseline,6,coco-000000210273,false,"evidence/examples/000000210273_compare.jpg; evidence/review_log.csv#coco-000000210273 (review=uncertain, khong_doi_thanh_0, conservative_bool=false); person_id=1678049; person_id=2205257"
+baseline,7,coco-000000363188,false,"evidence/review_log.csv#coco-000000363188 (review=uncertain, khong_doi_thanh_0, conservative_bool=false); person_id=1325179"
+baseline,8,coco-000000006040,false,evidence/review_log.csv#coco-000000006040; person_id=2020885; person_id=2021658
+baseline,9,coco-000000336658,true,evidence/review_log.csv#coco-000000336658; person_id=1684885; person_id=1686451; person_id=1689568; person_id=1694318; person_id=1699848; person_id=2011384; person_id=255155
+baseline,10,coco-000000553511,false,evidence/review_log.csv#coco-000000553511; person_id=464657
+proposed,1,coco-000000094751,true,evidence/examples/000000094751_compare.jpg; evidence/review_log.csv#coco-000000094751; person_id=1188572; person_id=1725163; person_id=1732800; person_id=2026687; person_id=2032597; person_id=433375; person_id=468539; person_id=518094; person_id=524395; person_id=554861; person_id=565284
+proposed,2,coco-000000135890,true,evidence/review_log.csv#coco-000000135890; person_id=1756850; person_id=1759220; person_id=2029313; person_id=2031409; person_id=2032587; person_id=2032631; person_id=2033498; person_id=2033888; person_id=2157874
+proposed,3,coco-000000243034,true,evidence/review_log.csv#coco-000000243034; person_id=1676629; person_id=1688278; person_id=1689572; person_id=1696359; person_id=1699976; person_id=1704134; person_id=1731546; person_id=1738218; person_id=1739430
+proposed,4,coco-000000266981,true,evidence/review_log.csv#coco-000000266981; person_id=1218047; person_id=1240186; person_id=1243062; person_id=2014046; person_id=2165166; person_id=2165744; person_id=263663; person_id=445597; person_id=485280
+proposed,5,coco-000000306893,false,evidence/review_log.csv#coco-000000306893; person_id=1254875; person_id=1265606; person_id=1276184; person_id=1276540; person_id=2030635; person_id=2033669; person_id=2034157; person_id=2034256
+proposed,6,coco-000000336658,true,evidence/review_log.csv#coco-000000336658; person_id=1684885; person_id=1686451; person_id=1689568; person_id=1694318; person_id=1699848; person_id=2011384; person_id=255155
+proposed,7,coco-000000463522,true,evidence/review_log.csv#coco-000000463522; person_id=1267888; person_id=1274448; person_id=1280207; person_id=1285385; person_id=1300795; person_id=1728353; person_id=2015483
+proposed,8,coco-000000028993,true,evidence/examples/000000028993_compare.jpg; evidence/review_log.csv#coco-000000028993; person_id=1686840; person_id=1721399; person_id=1732681; person_id=1739537; person_id=1742075; person_id=1753064; person_id=1759561; person_id=1760015
+proposed,9,coco-000000039484,false,"evidence/review_log.csv#coco-000000039484 (review=uncertain, khong_doi_thanh_0, conservative_bool=false); person_id=1216532; person_id=1217439; person_id=1260244; person_id=2003506; person_id=263715; person_id=263747"
+proposed,10,coco-000000105923,true,evidence/review_log.csv#coco-000000105923; person_id=1679005; person_id=1759043; person_id=2012672; person_id=448484; person_id=452114; person_id=489215

@@ -1,22 +1,22 @@
 {
   "schema": "day16-codex-v1",
-  "group_id": "",
+  "group_id": "2A202603031",
   "track": "A",
-  "status": "draft",
+  "status": "completed",
   "protocol": {
-    "pool": "",
+    "pool": "coco-val2017-day16-labeled-pool90",
     "evaluation_unit": "image",
     "baseline": {
-      "name": "",
-      "seed": null
+      "name": "Chọn ngẫu nhiên từ cùng kho đã gán nhãn (90 ảnh)",
+      "seed": 16
     },
     "proposed": {
-      "name": "",
+      "name": "Xếp hạng giảm dần theo số bbox người nhỏ chưa ghép (IoU < 0,50) với dự đoán YOLO26n, hòa thì theo sample_id",
       "seed": null
     },
-    "split_rule": "",
-    "verification_rule": "",
-    "k": null,
-    "target_failure": ""
+    "split_rule": "10 ảnh pilot làm dev (trong đó coco-000000098392 để excluded do khác giấy phép hiện tại trên Flickr, còn 9 dev hợp lệ); 90 ảnh COCO 2017 val mới làm pool đã có nhãn; không trùng ID/SHA-256/pilot; đã lọc gần trùng bằng dHash.",
+    "verification_rule": "Khóa hai danh sách (K=10 mỗi cách, seed=16 cho baseline) trước khi rà 17 ảnh duy nhất theo chế độ ẩn phương pháp/xếp hạng (AI hỗ trợ rà ảnh từ ảnh gốc, overlay và 94 crop, không đọc locked_lists.csv hoặc ranking_trace.csv). Ghép bbox person một-một bằng Hungarian với IoU ≥ 0,50 trước khi đếm nghi vấn. Đánh đúng ở cấp ảnh (true) nếu có ≥1 người đi bộ nhỏ hợp lệ bị bỏ sót thật; loại khỏi ca bỏ sót: khung lệch, người trên xe/ngồi bàn ngoài phạm vi người đi bộ, nhãn sai hoặc chưa đủ căn cứ. 3 ảnh 'uncertain' được giữ nguyên trong evidence/review_log.csv, ánh xạ bảo thủ thành false trong evidence/selected.csv theo cờ nhị phân true/false và báo cáo song song cả tỷ lệ loại uncertain (4/8 vs 8/9, +38,9 điểm phần trăm) lẫn tỷ lệ trên K=10 cố định (4/10 vs 8/10, +40,0 điểm phần trăm).",
+    "k": 10,
+    "target_failure": "Ảnh có ít nhất một người đi bộ hợp lệ (đang đứng/đi, không ngồi trên xe hoặc bàn) với bbox GT cao >0 và ≤5% chiều cao ảnh gốc mà mô hình YOLO26n Detect (Ultralytics 8.4.222, PyTorch 2.15.0+cpu, Python 3.13.15, imgsz=640, conf=0,25, IoU ghép=0,50) bỏ sót thật sau khi xác minh."
   }
 }

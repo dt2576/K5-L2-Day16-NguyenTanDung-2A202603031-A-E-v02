@@ -1,0 +1,16 @@
+Day 16 - Track A - Evaluation Summary (Pool = 90 images, K = 10 per method, Baseline seed = 16)
+Unique images reviewed (blinded to method/ranking): 17 (overlap = 3: coco-000000266981, coco-000000306893, coco-000000336658)
+
+1) Primary fixed-K=10 (conservative binary verified=true in A/evidence/selected.csv; uncertain not counted as confirmed miss):
+Baseline: 4/10 (40.0%) [true=4, false=4, uncertain=2]
+Proposed: 8/10 (80.0%) [true=8, false=1, uncertain=1]
+Difference: +40.0 percentage points
+
+2) Decidable-only (excluding uncertain per review_log.csv rule; do not convert uncertain to 0):
+Baseline: 4/8 (50.0%) [excluded uncertain: coco-000000210273, coco-000000363188]
+Proposed: 8/9 (88.9%) [excluded uncertain: coco-000000039484]
+Difference: +38.9 percentage points
+
+3) Sensitivity bounds across all possible resolutions of the 3 uncertain images (K = 10):
+Worst case for Proposed (Baseline uncertain->true = 6/10 = 60.0%; Proposed uncertain->false = 8/10 = 80.0%): +20.0 percentage points
+Best case for Proposed  (Baseline uncertain->false = 4/10 = 40.0%; Proposed uncertain->true = 9/10 = 90.0%): +50.0 percentage points
